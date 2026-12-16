@@ -50,8 +50,11 @@ void* shadow_malloc(size_t size) {
     if (!g_initialized) shadow_init();
     if (size == 0) return NULL;
 
+    if (size > SIZE_MAX - (ALIGNMENT - 1)) return NULL;
     size_t aligned_user_size = align_size(size);
+    if (aligned_user_size > SIZE_MAX - (2 * REDZONE_SIZE)) return NULL;
     size_t total_payload = REDZONE_SIZE + aligned_user_size + REDZONE_SIZE;
+    if (total_payload > SIZE_MAX - sizeof(chunk_header_t)) return NULL;
     size_t block_size = sizeof(chunk_header_t) + total_payload;
 
     uint8_t *raw = (uint8_t*)malloc(block_size);
@@ -89,6 +92,7 @@ void* shadow_malloc(size_t size) {
 }
 
 void* shadow_calloc(size_t nmemb, size_t size) {
+    if (size != 0 && nmemb > SIZE_MAX / size) return NULL;
     size_t total = nmemb * size;
     void *ptr = shadow_malloc(total);
     if (ptr) {
