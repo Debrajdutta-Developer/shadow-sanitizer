@@ -4,9 +4,16 @@
 #include <string.h>
 #include "../src/engine.h"
 
+
+static void test_calloc_overflow(void) {
+    void *ptr = shadow_calloc(SIZE_MAX, 2);
+    assert(ptr == NULL);
+}
+
 int main(void) {
     printf("Running ShadowSanitizer Unit Tests...\n");
     shadow_init();
+    test_calloc_overflow();
 
     // 1. Check initial active allocation count
     assert(shadow_get_active_alloc_count() == 0);
