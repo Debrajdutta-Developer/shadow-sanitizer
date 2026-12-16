@@ -1,11 +1,11 @@
 # ShadowSanitizer
 
-ShadowSanitizer is a zero-dependency C11 runtime heap shadow memory tracking engine and custom memory allocator. Designed for systems programmers building high-reliability native C tools, it intercepts allocations, poisons redzone boundaries, tracks initialization states, and captures stack unwinding frames to instantly trap memory corruptions, out-of-bounds accesses, use-after-free bugs, and uninitialized reads without relying on heavy external instrumentation or binary translators.
+ShadowSanitizer is an experimental C11 custom-allocation and shadow-state bookkeeping prototype. It records metadata for allocations made through its own API. It does not instrument arbitrary C memory accesses, intercept the system allocator, or independently detect all out-of-bounds, use-after-free, or uninitialized reads. Do not treat it as a replacement for AddressSanitizer, MemorySanitizer, or production memory-safety tooling.
 
 ## Architecture
 
 ShadowSanitizer operates by managing a direct-mapped virtual shadow memory space alongside the standard heap. The architecture is split into four distinct layers:
-1. **Memory Mapper & Allocator (`src/engine.c`)**: Manages custom heap chunks aligned to page boundaries using `mmap`/`munmap` (or fallback page allocation wrappers), padding allocations with configurable redzones and embedding precise size metadata.
+1. **Memory Mapper & Allocator (`src/engine.c`)**: Manages custom heap chunks using the C allocation API, padding allocations with configurable redzones and embedding precise size metadata.
 2. **Shadow State Bitmap Engine (`src/engine.h`)**: Implements a 1:8 shadow memory scaling factor. Every 8 bytes of application heap memory correspond to 1 byte of shadow state flags (Clean, Poisoned, Redzone, Freed, Uninitialized).
 3. **Validation & Check Engine**: Intercepts every read/write validation request (simulated or direct via pointer checks) to ensure shadow bits permit access. Traps faults immediately upon detecting invariant violations.
 4. **Diagnostics & Reporting (`src/main.c`, `tests/`)**: Provides stack trace capture via builtin frame pointers, leak scanning at shutdown, and deterministic regression test suites.
@@ -19,8 +19,8 @@ ShadowSanitizer operates by managing a direct-mapped virtual shadow memory space
 
 ## Invariants
 
-1. **Redzone Invariant**: Any access to an address marked as `SHADOW_REDZONE` (`0xFA`) or `SHADOW_FREED` (`0xFB`) must trigger an immediate assertion failure and dump diagnostics.
-2. **Initialization Invariant**: Reading from an address marked as `SHADOW_UNINIT` (`0x55`) triggers an uninitialized read violation unless explicitly cleared by a write operation.
+1. **Redzone Invariant**: An explicit validation call may report selected ranges marked as redzone or freed; ordinary pointer reads/writes are not automatically intercepted.
+2. **Initialization Invariant**: Reading from an address marked as `SHADOW_UNINIT` (`0x55`) may be reported only when callers explicitly use the validation API; ordinary reads are not intercepted.
 3. **Alignment Invariant**: All custom allocations maintain strict 16-byte alignment to guarantee SIMD safety and predictable bitwise shadow offsets.
 4. **Size Integrity Invariant**: Chunk header size fields must match internal verification tags and never exceed allocated page boundaries, preventing metadata corruption.
 
